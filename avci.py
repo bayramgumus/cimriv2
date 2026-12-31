@@ -165,6 +165,7 @@ def should_keep_existing_job(job_path: Path, seen_urls: set[str]) -> bool:
 
 def write_current_job(urls: list[str], seen_urls: set[str], job_path: Path = DEFAULT_JOB_PATH) -> None:
     if not urls:
+        print("[AVCI] Kuyruk boş; current_job.json üretilmedi.")
         return
     if should_keep_existing_job(job_path, seen_urls):
         print("[AVCI] Mevcut current_job.json henüz paylaşılmamış, korundu.")
