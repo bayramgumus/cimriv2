@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -19,9 +19,8 @@ HEADERS = {
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/131.0.0.0 Safari/537.36"
     ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
-    "Referer": "https://www.cimri.com/",
 }
 
 
@@ -60,20 +59,26 @@ def load_sources(config_path: Path = SOURCES_CONFIG_FILE) -> list[SourceConfig]:
     return result
 
 
-def fetch_source_urls(source: SourceConfig, timeout: int = 25) -> list[str]:
+def _load_json_payload(source: SourceConfig, timeout: int = 25):
+    parsed = urlparse(source.list_url)
+    if parsed.scheme == "file" or Path(source.list_url).exists():
+        local_path = Path(parsed.path if parsed.scheme == "file" else source.list_url)
+        return json.loads(local_path.read_text(encoding="utf-8"))
     resp = requests.get(source.list_url, headers=HEADERS, timeout=timeout)
-    text = resp.text or ""
-    snippet = re.sub(r"\s+", " ", text[:220]).strip()
-    print(
-        f"[KAYNAK:{source.name}] HTTP {resp.status_code} | len={len(text)} "
-        f"| has_brosur={'brosur' in text.lower()} | sample={snippet}"
-    )
     resp.raise_for_status()
+    return resp.json()
 
+
+def fetch_source_urls(source: SourceConfig, timeout: int = 25) -> list[str]:
     if source.mode == "json_urls":
-        data = resp.json()
+        data = _load_json_payload(source, timeout=timeout)
         vals = data.get(source.json_key, []) if isinstance(data, dict) else data
         return [str(u).strip() for u in (vals or []) if str(u).strip()]
+
+    resp = requests.get(source.list_url, headers=HEADERS, timeout=timeout)
+    text = resp.text or ""
+    print(f"[KAYNAK:{source.name}] HTTP {resp.status_code} | len={len(text)}")
+    resp.raise_for_status()
 
     soup = BeautifulSoup(text, "html.parser")
     pattern = re.compile(source.link_pattern, re.IGNORECASE)
@@ -92,7 +97,6 @@ def fetch_source_urls(source: SourceConfig, timeout: int = 25) -> list[str]:
         if pattern.search(full) and full not in seen:
             seen.add(full)
             found.append(full)
-
     return found
 
 
