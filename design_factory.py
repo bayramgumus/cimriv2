@@ -204,18 +204,20 @@ def compose_clean_canvas(brochure_img: Image.Image, size: tuple[int, int], is_st
 
 
 def run_design_factory() -> None:
-    if not os.path.exists(CURRENT_JOB_FILE):
-        print("[TASARIM] current_job.json bulunamadı.")
-        sys.exit(1)
-
-    with open(CURRENT_JOB_FILE, "r", encoding="utf-8") as f:
-        job = json.load(f)
-
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     for fname in os.listdir(OUTPUT_DIR):
         fpath = os.path.join(OUTPUT_DIR, fname)
         if os.path.isfile(fpath):
             os.remove(fpath)
+
+    if not os.path.exists(CURRENT_JOB_FILE):
+        print("[TASARIM] current_job.json bulunamadı; manifest empty yazıldı.")
+        with open(os.path.join(OUTPUT_DIR, "manifest.json"), "w", encoding="utf-8") as f:
+            json.dump({"status": "empty", "title": "", "url": "", "posts": [], "stories": [], "story": ""}, f, ensure_ascii=False, indent=2)
+        sys.exit(0)
+
+    with open(CURRENT_JOB_FILE, "r", encoding="utf-8") as f:
+        job = json.load(f)
 
     page_url = (job.get("url") or "").strip()
     title, candidates = extract_page_images_and_title(page_url) if page_url else ("", [])
@@ -241,7 +243,7 @@ def run_design_factory() -> None:
         manifest = {"status": "empty", "title": title or job.get("slug", ""), "url": page_url, "posts": [], "stories": [], "story": ""}
         with open(os.path.join(OUTPUT_DIR, "manifest.json"), "w", encoding="utf-8") as f:
             json.dump(manifest, f, ensure_ascii=False, indent=2)
-        sys.exit(1)
+        sys.exit(0)
 
     post_paths = []
     for idx, img in enumerate(downloaded, start=1):
