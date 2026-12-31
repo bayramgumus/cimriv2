@@ -1,0 +1,42 @@
+name: Cimri V2 Dry-Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4 pillow
+
+      - name: Run Avci
+        run: python avci.py
+
+      - name: Run Design Factory
+        run: python design_factory.py
+
+      - name: Upload output artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cimriv2-output
+          path: output_media/
+
+      - name: Commit queue and current job
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add queue.json current_job.json
+          git diff --cached --quiet || git commit -m "chore: update cimriv2 queue"
+          git push
