@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 import re
 from dataclasses import dataclass
@@ -18,8 +19,9 @@ HEADERS = {
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/131.0.0.0 Safari/537.36"
     ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
     "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Referer": "https://www.cimri.com/",
 }
 
 
@@ -60,6 +62,12 @@ def load_sources(config_path: Path = SOURCES_CONFIG_FILE) -> list[SourceConfig]:
 
 def fetch_source_urls(source: SourceConfig, timeout: int = 25) -> list[str]:
     resp = requests.get(source.list_url, headers=HEADERS, timeout=timeout)
+    text = resp.text or ""
+    snippet = re.sub(r"\s+", " ", text[:220]).strip()
+    print(
+        f"[KAYNAK:{source.name}] HTTP {resp.status_code} | len={len(text)} "
+        f"| has_brosur={'brosur' in text.lower()} | sample={snippet}"
+    )
     resp.raise_for_status()
 
     if source.mode == "json_urls":
@@ -67,15 +75,24 @@ def fetch_source_urls(source: SourceConfig, timeout: int = 25) -> list[str]:
         vals = data.get(source.json_key, []) if isinstance(data, dict) else data
         return [str(u).strip() for u in (vals or []) if str(u).strip()]
 
-    soup = BeautifulSoup(resp.text, "html.parser")
+    soup = BeautifulSoup(text, "html.parser")
     pattern = re.compile(source.link_pattern, re.IGNORECASE)
     found: list[str] = []
     seen: set[str] = set()
+
     for a in soup.find_all("a", href=True):
         full = urljoin(source.list_url, a["href"].strip()).split("#", 1)[0]
         if pattern.search(full) and full not in seen:
             seen.add(full)
             found.append(full)
+
+    unescaped = html.unescape(text).replace("\\/", "/")
+    for raw in re.findall(r"(?:https?://(?:www\.)?cimri\.com)?/brosur/[A-Za-z0-9._/?=&%-]+", unescaped):
+        full = urljoin(source.list_url, raw).split("#", 1)[0]
+        if pattern.search(full) and full not in seen:
+            seen.add(full)
+            found.append(full)
+
     return found
 
 
