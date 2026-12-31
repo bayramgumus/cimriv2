@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "name": "cimri_brosur",
+      "list_url": "https://www.cimri.com/brosur",
+      "link_pattern": "^https?://(?:www\\.)?cimri\\.com/brosur(?:[/?#].+|/.+)",
+      "mode": "html",
+      "json_key": "urls",
+      "enabled": true
+    }
+  ]
+}
