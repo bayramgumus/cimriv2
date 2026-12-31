@@ -1,10 +1,10 @@
 {
   "sources": [
     {
-      "name": "cimri_brosur",
-      "list_url": "https://www.cimri.com/brosur",
-      "link_pattern": "^https?://(?:www\\.)?cimri\\.com/brosur(?:[/?#].+|/.+)",
-      "mode": "html",
+      "name": "cimri_besleme",
+      "list_url": "https://gist.githubusercontent.com/KULLANICI_ADI/GIST_ID/raw/cimri_urls.json",
+      "link_pattern": ".*",
+      "mode": "json_urls",
       "json_key": "urls",
       "enabled": true
     }
