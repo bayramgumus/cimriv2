@@ -6,7 +6,7 @@
       "link_pattern": ".*",
       "mode": "json_urls",
       "json_key": "urls",
-      "enabled": true
+      "enabled": false
     }
   ]
 }
