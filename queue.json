@@ -1,12 +1,14 @@
 {
-  "updated_at": "2026-12-31T10:27:18",
-  "source": "queue_fallback",
+  "updated_at": "2026-12-31T10:33:12",
+  "source": "seed_fallback",
   "stats": {
-    "total": 0,
-    "kept_dated": 0,
+    "total": 1,
+    "kept_dated": 1,
     "kept_undated": 0,
     "dropped_date": 0,
     "dropped_undated": 0
   },
-  "urls": []
+  "urls": [
+    "https://www.cimri.com/brosur/a101-com-tr/a101-31-aralik-2026-aktuel-katalogu-indirim-brosuru-31170"
+  ]
 }
