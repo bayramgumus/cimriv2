@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from sources import collect_from_sources, load_sources
 
 DEFAULT_QUEUE_PATH = Path("queue.json")
+DEFAULT_SEED_PATH = Path("queue_seed.json")
 DEFAULT_SEEN_PATH = Path("seen_brochures.json")
 DEFAULT_HISTORY_PATH = Path("posted_history.json")
 DEFAULT_JOB_PATH = Path("current_job.json")
@@ -74,7 +75,13 @@ def filter_recent_urls(
 
     dated_by_url: dict[str, tuple[str, datetime]] = {}
     undated_by_url: dict[str, str] = {}
-    stats = {"total": 0, "kept_dated": 0, "kept_undated": 0, "dropped_date": 0, "dropped_undated": 0}
+    stats = {
+        "total": 0,
+        "kept_dated": 0,
+        "kept_undated": 0,
+        "dropped_date": 0,
+        "dropped_undated": 0,
+    }
 
     for raw_url in urls:
         url = raw_url.strip().rstrip("/")
@@ -97,7 +104,9 @@ def filter_recent_urls(
 
         dated_by_url[norm] = (url, brochure_date)
 
-    ordered_dated = [url for url, _ in sorted(dated_by_url.values(), key=lambda item: item[1], reverse=True)]
+    ordered_dated = [
+        url for url, _ in sorted(dated_by_url.values(), key=lambda item: item[1], reverse=True)
+    ]
     ordered_undated = [url for norm, url in undated_by_url.items() if norm not in dated_by_url]
 
     stats["kept_dated"] = len(ordered_dated)
@@ -112,16 +121,31 @@ def load_url_list(path: Path) -> list[str]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return []
-    items = data.get("urls", []) if isinstance(data, dict) else data if isinstance(data, list) else []
+    items = (
+        data.get("urls", [])
+        if isinstance(data, dict)
+        else data
+        if isinstance(data, list)
+        else []
+    )
     return [str(u).strip() for u in items if str(u).strip()]
 
 
-def load_seen_urls(path: Path = DEFAULT_SEEN_PATH, history_path: Path = DEFAULT_HISTORY_PATH) -> set[str]:
+def load_seen_urls(
+    path: Path = DEFAULT_SEEN_PATH,
+    history_path: Path = DEFAULT_HISTORY_PATH,
+) -> set[str]:
     seen: set[str] = set()
     if path.exists():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            items = data.get("urls", data.get("seen", [])) if isinstance(data, dict) else data if isinstance(data, list) else []
+            items = (
+                data.get("urls", data.get("seen", []))
+                if isinstance(data, dict)
+                else data
+                if isinstance(data, list)
+                else []
+            )
             seen.update(norm for u in items if (norm := normalize_url(str(u))))
         except Exception:
             pass
@@ -130,8 +154,11 @@ def load_seen_urls(path: Path = DEFAULT_SEEN_PATH, history_path: Path = DEFAULT_
             history_data = json.loads(history_path.read_text(encoding="utf-8"))
             if isinstance(history_data, list):
                 seen.update(
-                    norm for item in history_data
-                    if isinstance(item, dict) and item.get("url") and (norm := normalize_url(str(item["url"])))
+                    norm
+                    for item in history_data
+                    if isinstance(item, dict)
+                    and item.get("url")
+                    and (norm := normalize_url(str(item["url"])))
                 )
         except Exception:
             pass
@@ -163,7 +190,11 @@ def should_keep_existing_job(job_path: Path, seen_urls: set[str]) -> bool:
     return True
 
 
-def write_current_job(urls: list[str], seen_urls: set[str], job_path: Path = DEFAULT_JOB_PATH) -> None:
+def write_current_job(
+    urls: list[str],
+    seen_urls: set[str],
+    job_path: Path = DEFAULT_JOB_PATH,
+) -> None:
     if not urls:
         print("[AVCI] Kuyruk boş; current_job.json üretilmedi.")
         return
@@ -185,7 +216,10 @@ def write_current_job(urls: list[str], seen_urls: set[str], job_path: Path = DEF
         "selected_at": datetime.now().isoformat(timespec="seconds"),
     }
     tmp_path = job_path.with_suffix(".tmp")
-    tmp_path.write_text(json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp_path.write_text(
+        json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     tmp_path.replace(job_path)
 
 
@@ -198,10 +232,22 @@ def run(
     seen_path: Path = DEFAULT_SEEN_PATH,
     history_path: Path = DEFAULT_HISTORY_PATH,
     job_path: Path = DEFAULT_JOB_PATH,
+    seed_path: Path = DEFAULT_SEED_PATH,
 ) -> list[str]:
     sources = load_sources()
     live_urls = collect_from_sources(sources) if sources else []
-    source_urls = live_urls if live_urls else load_url_list(queue_path)
+    seed_urls = load_url_list(seed_path) if not live_urls else []
+    fallback_urls = load_url_list(queue_path) if (not live_urls and not seed_urls) else []
+
+    if live_urls:
+        source_urls = live_urls
+        source_label = "live"
+    elif seed_urls:
+        source_urls = seed_urls
+        source_label = "seed_fallback"
+    else:
+        source_urls = fallback_urls
+        source_label = "queue_fallback"
 
     recent_urls, date_stats = filter_recent_urls(
         source_urls,
@@ -214,18 +260,21 @@ def run(
 
     payload = {
         "updated_at": datetime.now().isoformat(timespec="seconds"),
-        "source": "live" if live_urls else "queue_fallback",
+        "source": source_label,
         "stats": date_stats,
         "urls": fresh_urls,
     }
     tmp_queue = output_path.with_suffix(".tmp")
-    tmp_queue.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp_queue.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     tmp_queue.replace(output_path)
 
     write_current_job(fresh_urls, seen_urls=seen_urls, job_path=job_path)
 
     print(
-        f"[AVCI] Canlı: {len(live_urls)} | Güncel: {len(recent_urls)} "
+        f"[AVCI] Kaynak:{source_label} | Canlı: {len(live_urls)} | Güncel: {len(recent_urls)} "
         f"(tarihli:{date_stats['kept_dated']}, tarihsiz:{date_stats['kept_undated']}, "
         f"elenen:{date_stats['dropped_date']}) | Yeni kuyruk: {len(fresh_urls)}"
     )
